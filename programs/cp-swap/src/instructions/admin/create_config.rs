@@ -47,6 +47,8 @@ pub fn create_amm_config(
     amm_config.protocol_fee_rate = protocol_fee_rate;
     amm_config.fund_fee_rate = fund_fee_rate;
     amm_config.create_pool_fee = create_pool_fee;
+    // Stored for backwards compatibility; fund fees are now collected by
+    // the pool creator (see CollectFundFee).
     amm_config.fund_owner = crate::fund_fee_owner::ID;
     amm_config.creator_fee_rate = creator_fee_rate;
     Ok(())
