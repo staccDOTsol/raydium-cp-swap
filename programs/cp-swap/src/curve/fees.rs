@@ -5,9 +5,11 @@ pub const FEE_RATE_DENOMINATOR_VALUE: u64 = 1_000_000;
 pub struct Fees {}
 
 fn ceil_div(token_amount: u128, fee_numerator: u128, fee_denominator: u128) -> Option<u128> {
+    if fee_denominator == 0 {
+        return None;
+    }
     token_amount
-        .checked_mul(u128::from(fee_numerator))
-        .unwrap()
+        .checked_mul(u128::from(fee_numerator))?
         .checked_add(fee_denominator)?
         .checked_sub(1)?
         .checked_div(fee_denominator)
@@ -15,11 +17,12 @@ fn ceil_div(token_amount: u128, fee_numerator: u128, fee_denominator: u128) -> O
 
 /// Helper function for calculating swap fee
 pub fn floor_div(token_amount: u128, fee_numerator: u128, fee_denominator: u128) -> Option<u128> {
-    Some(
-        token_amount
-            .checked_mul(fee_numerator)?
-            .checked_div(fee_denominator)?,
-    )
+    if fee_denominator == 0 {
+        return None;
+    }
+    token_amount
+        .checked_mul(fee_numerator)?
+        .checked_div(fee_denominator)
 }
 
 impl Fees {
@@ -47,6 +50,36 @@ impl Fees {
             amount,
             u128::from(fund_fee_rate),
             u128::from(FEE_RATE_DENOMINATOR_VALUE),
+        )
+    }
+
+    /// Calculate the creator fee
+    pub fn creator_fee(amount: u128, creator_fee_rate: u64) -> Option<u128> {
+        ceil_div(
+            amount,
+            u128::from(creator_fee_rate),
+            u128::from(FEE_RATE_DENOMINATOR_VALUE),
+        )
+    }
+
+    /// Calculate the share of the creator fee split off to the protocol.
+    pub fn creator_fee_shared_amount(amount: u128, share_rate: u64) -> Option<u128> {
+        floor_div(
+            amount,
+            u128::from(share_rate),
+            u128::from(FEE_RATE_DENOMINATOR_VALUE),
+        )
+    }
+
+    pub fn split_creator_fee(
+        total_fee: u128,
+        trade_fee_rate: u64,
+        creator_fee_rate: u64,
+    ) -> Option<u128> {
+        floor_div(
+            total_fee,
+            u128::from(creator_fee_rate),
+            u128::from(trade_fee_rate + creator_fee_rate),
         )
     }
 

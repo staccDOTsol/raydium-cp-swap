@@ -8,11 +8,11 @@ use anchor_lang::{
     solana_program::{clock, program::invoke, system_instruction},
     system_program,
 };
+use anchor_spl::token_2022::spl_token_2022;
 use anchor_spl::{
     associated_token::AssociatedToken,
     token::spl_token,
     token::Token,
-    token_2022::spl_token_2022,
     token_interface::{Mint, TokenAccount, TokenInterface},
 };
 use std::ops::Deref;
@@ -159,6 +159,24 @@ pub struct Initialize<'info> {
     pub system_program: Program<'info, System>,
     /// Sysvar for program account
     pub rent: Sysvar<'info, Rent>,
+    // remaining account
+    // #[account(
+    //     seeds = [
+    //     SUPPORT_MINT_SEED.as_bytes(),
+    //     token_0_mint.key().as_ref(),
+    // ],
+    //     bump
+    // )]
+    // pub support_mint0_associated: Account<'info, SupportMintAssociated>,
+
+    // #[account(
+    //     seeds = [
+    //     SUPPORT_MINT_SEED.as_bytes(),
+    //     token_1_mint.key().as_ref(),
+    // ],
+    //     bump
+    // )]
+    // pub support_mint1_associated: Account<'info, SupportMintAssociated>,
 }
 
 pub fn initialize(
@@ -167,8 +185,16 @@ pub fn initialize(
     init_amount_1: u64,
     mut open_time: u64,
 ) -> Result<()> {
-    if !(is_supported_mint(&ctx.accounts.token_0_mint).unwrap()
-        && is_supported_mint(&ctx.accounts.token_1_mint).unwrap())
+    let mint0_associated_is_initialized = support_mint_associated_is_initialized(
+        &ctx.remaining_accounts,
+        &ctx.accounts.token_0_mint,
+    )?;
+    let mint1_associated_is_initialized = support_mint_associated_is_initialized(
+        &ctx.remaining_accounts,
+        &ctx.accounts.token_1_mint,
+    )?;
+    if !(is_supported_mint(&ctx.accounts.token_0_mint, mint0_associated_is_initialized).unwrap()
+        && is_supported_mint(&ctx.accounts.token_1_mint, mint1_associated_is_initialized).unwrap())
     {
         return err!(ErrorCode::NotSupportMint);
     }
@@ -325,8 +351,11 @@ pub fn initialize(
         ctx.accounts.token_1_vault.key(),
         &ctx.accounts.token_0_mint,
         &ctx.accounts.token_1_mint,
-        &ctx.accounts.lp_mint,
+        ctx.accounts.lp_mint.key(),
+        ctx.accounts.lp_mint.decimals,
         ctx.accounts.observation_state.key(),
+        CreatorFeeOn::BothToken,
+        false,
     );
 
     Ok(())

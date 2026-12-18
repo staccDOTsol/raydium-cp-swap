@@ -1,6 +1,13 @@
+<a href="https://fullstacc.fun"><img src="https://fullstacc.fun/hero.svg" alt="FullStacc Radio — Night Shift 24/7. Listen live." width="100%"></a>
+
+▶ **[Listen live — FullStacc Radio 24/7](https://fullstacc.fun)** · [Embed the player](https://fullstacc.fun/embed) · [Stream URL](https://fullstacc.fun/stream)
+
+---
+
 # raydium-cp-swap
 
 A revamped constant product AMM program optimized for straightforward pool deployment along with additional features and integrations:
+
 - No Openbook market ID is required for pool creation
 - Token22 is supported
 - Built-in price oracle
@@ -16,13 +23,13 @@ The program assets are in-scope for Raydium’s [Immunefi bug bounty program](ht
 
    ```shell
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   rustup default 1.79.0
+   rustup default 1.91.0
    ```
 
 2. Install `Solana `
 
    ```shell
-   sh -c "$(curl -sSfL https://release.solana.com/v1.17.0/install)"
+   sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.10/install)"
    ```
 
    then run `solana-keygen new` to create a keypair at the default location.
@@ -30,10 +37,11 @@ The program assets are in-scope for Raydium’s [Immunefi bug bounty program](ht
 3. install `Anchor`
 
    ```shell
-   # Installing using Anchor version manager (avm) 
-   cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
+   # Installing using Anchor version manager (avm)
+   cargo install --git https://github.com/solana-foundation/anchor avm --locked --force
    # Install anchor
-   avm install 0.29.0
+   avm install 1.0.2
+   avm use 1.0.2
    ```
 
 ## Quickstart

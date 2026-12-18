@@ -25,10 +25,28 @@ pub struct AmmConfig {
     /// Address of the fund fee owner. Currently unused as fund fees
     /// are directed to the pool creator.
     pub fund_owner: Pubkey,
+    /// The pool creator fee, denominated in hundredths of a bip (10^-6)
+    pub creator_fee_rate: u64,
+    /// The share of the creator fee retained by the protocol, denominated in
+    /// hundredths of a bip (10^-6). Zero means the creator receives the whole creator fee.
+    /// Overridden by a `CreatorFeeShare` account when one exists for the pool creator.
+    pub creator_fee_share_rate: u64,
     /// padding
-    pub padding: [u64; 16],
+    pub padding: [u64; 14],
 }
 
 impl AmmConfig {
-    pub const LEN: usize = 8 + 1 + 1 + 2 + 4 * 8 + 32 * 2 + 8 * 16;
+    pub const LEN: usize = 8 + 1 + 1 + 2 + 4 * 8 + 32 * 2 + 8 + 8 + 8 * 14;
+}
+
+#[cfg(test)]
+mod config_test {
+    use super::*;
+
+    /// The share rate field is carved out of the existing padding, so the account length
+    /// must stay the same for already deployed configs to keep deserializing.
+    #[test]
+    fn amm_config_size_is_unchanged() {
+        assert_eq!(AmmConfig::LEN, 236);
+    }
 }
