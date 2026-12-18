@@ -1,4 +1,4 @@
-import * as anchor from "@coral-xyz/anchor";
+import * as anchor from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
 export const AMM_CONFIG_SEED = Buffer.from(
   anchor.utils.bytes.utf8.encode("amm_config")
@@ -23,6 +23,14 @@ export const OPERATION_SEED = Buffer.from(
 
 export const ORACLE_SEED = Buffer.from(
   anchor.utils.bytes.utf8.encode("observation")
+);
+
+export const PERMISSION_SEED = Buffer.from(
+  anchor.utils.bytes.utf8.encode("permission")
+);
+
+export const CREATOR_FEE_SHARE_SEED = Buffer.from(
+  anchor.utils.bytes.utf8.encode("creator_fee_share")
 );
 
 export function u16ToBytes(num: number) {
@@ -124,4 +132,25 @@ export async function getOrcleAccountAddress(
     programId
   );
   return [address, bump];
+}
+
+export async function getPermissionAddress(
+  permissionAuthority: PublicKey,
+  programId: PublicKey
+): Promise<[PublicKey, number]> {
+  return PublicKey.findProgramAddress(
+    [PERMISSION_SEED, permissionAuthority.toBuffer()],
+    programId
+  );
+}
+
+export async function getCreatorFeeShareAddress(
+  creator: PublicKey,
+  ammConfig: PublicKey,
+  programId: PublicKey
+): Promise<[PublicKey, number]> {
+  return PublicKey.findProgramAddress(
+    [CREATOR_FEE_SHARE_SEED, creator.toBuffer(), ammConfig.toBuffer()],
+    programId
+  );
 }

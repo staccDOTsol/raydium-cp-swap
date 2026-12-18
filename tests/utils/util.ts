@@ -1,5 +1,5 @@
-import * as anchor from "@coral-xyz/anchor";
-import { web3 } from "@coral-xyz/anchor";
+import * as anchor from "@anchor-lang/core";
+import { web3 } from "@anchor-lang/core";
 import {
   Connection,
   PublicKey,
@@ -22,15 +22,38 @@ import {
   createInitializeTransferFeeConfigInstruction,
   createInitializeMintInstruction,
   getAccount,
+  TokenAccountNotFoundError,
 } from "@solana/spl-token";
 import { sendTransaction } from "./index";
+
+/// `getOrCreateAssociatedTokenAccount` swallows every error from the create
+/// transaction and then reads the account back, so a create that actually failed - a
+/// blockhash race on the local validator, say - surfaces as `TokenAccountNotFoundError`
+/// from that read rather than as the send error. The call is idempotent (a duplicate
+/// create is one of the errors it ignores), so retry it. Only that one error is
+/// retried, so a real failure still surfaces immediately.
+async function getOrCreateAtaWithRetry(
+  ...args: Parameters<typeof getOrCreateAssociatedTokenAccount>
+): ReturnType<typeof getOrCreateAssociatedTokenAccount> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await getOrCreateAssociatedTokenAccount(...args);
+    } catch (e) {
+      if (attempt >= 5 || !(e instanceof TokenAccountNotFoundError)) {
+        throw e;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+}
 
 // create a token mint and a token2022 mint with transferFeeConfig
 export async function createTokenMintAndAssociatedTokenAccount(
   connection: Connection,
   payer: Signer,
   mintAuthority: Signer,
-  transferFeeConfig: { transferFeeBasisPoints: number; MaxFee: number }
+  transferFeeConfig: { transferFeeBasisPoints: number; MaxFee: number },
+  allToken2022?: boolean
 ) {
   let ixs: TransactionInstruction[] = [];
   ixs.push(
@@ -48,14 +71,25 @@ export async function createTokenMintAndAssociatedTokenAccount(
   }
 
   let tokenArray: Token[] = [];
-  let token0 = await createMint(
-    connection,
-    mintAuthority,
-    mintAuthority.publicKey,
-    null,
-    9
-  );
-  tokenArray.push({ address: token0, program: TOKEN_PROGRAM_ID });
+  if (allToken2022) {
+    let token0 = await createMintWithTransferFee(
+      connection,
+      payer,
+      mintAuthority,
+      Keypair.generate(),
+      transferFeeConfig
+    );
+    tokenArray.push({ address: token0, program: TOKEN_2022_PROGRAM_ID });
+  } else {
+    let token0 = await createMint(
+      connection,
+      mintAuthority,
+      mintAuthority.publicKey,
+      null,
+      9
+    );
+    tokenArray.push({ address: token0, program: TOKEN_PROGRAM_ID });
+  }
 
   let token1 = await createMintWithTransferFee(
     connection,
@@ -90,14 +124,14 @@ export async function createTokenMintAndAssociatedTokenAccount(
     return 0;
   });
 
-  token0 = tokenArray[0].address;
+  let token0 = tokenArray[0].address;
   token1 = tokenArray[1].address;
   //   console.log("Token 0", token0.toString());
   //   console.log("Token 1", token1.toString());
   const token0Program = tokenArray[0].program;
   const token1Program = tokenArray[1].program;
 
-  const ownerToken0Account = await getOrCreateAssociatedTokenAccount(
+  const ownerToken0Account = await getOrCreateAtaWithRetry(
     connection,
     payer,
     token0,
@@ -114,7 +148,7 @@ export async function createTokenMintAndAssociatedTokenAccount(
     token0,
     ownerToken0Account.address,
     mintAuthority,
-    100_000_000_000_000,
+    BigInt("18446744073709551615000000000"),
     [],
     { skipPreflight: true },
     token0Program
@@ -125,7 +159,7 @@ export async function createTokenMintAndAssociatedTokenAccount(
   //   ownerToken0Account.address.toString()
   // );
 
-  const ownerToken1Account = await getOrCreateAssociatedTokenAccount(
+  const ownerToken1Account = await getOrCreateAtaWithRetry(
     connection,
     payer,
     token1,
@@ -145,7 +179,7 @@ export async function createTokenMintAndAssociatedTokenAccount(
     token1,
     ownerToken1Account.address,
     mintAuthority,
-    100_000_000_000_000,
+    BigInt("18446744073709551615000000000"),
     [],
     { skipPreflight: true },
     token1Program
